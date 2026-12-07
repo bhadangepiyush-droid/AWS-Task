@@ -1,0 +1,210 @@
+# AWS Linux Practical -- Tiger Task
+
+## Overview
+
+This is a hands-on AWS and Linux administration practical completed on
+an **Amazon Linux EC2 instance**.
+
+The task was to create Linux users, create a shared project file,
+configure access permissions for specific users, and edit the file using
+Vim.
+
+> This repository documents a learning practical, not a production
+> deployment.
+
+## Objective
+
+-   Launch and connect to an Amazon Linux EC2 instance.
+-   Change the instance hostname to `practice-task`.
+-   Create three Linux users: `katrina`, `aliya`, and `ranveer`.
+-   Create `tiger.txt` in `/home/katrina`.
+-   Allow only katrina and ranveer to read and write the file.
+-   Deny aliya access to the file.
+-   Open the file as ranveer using Vim and add `ek tha tiger!!!`.
+
+## Tools and Technologies
+
+-   Amazon Web Services (AWS)
+-   Amazon EC2
+-   Amazon Linux
+-   Linux command line
+-   `useradd`, `su`, `touch`
+-   `chown`, `chmod`
+-   ACL utilities: `setfacl`, `getfacl`
+-   Vim editor
+
+## Practical Steps and Commands
+
+### 1. Launch the EC2 instance
+
+Launch an Amazon Linux EC2 instance from the AWS Management Console and
+connect to it using EC2 Instance Connect or SSH.
+
+### 2. Change the hostname
+
+``` bash
+sudo hostnamectl set-hostname practice-task
+hostname
+```
+
+Expected hostname:
+
+``` text
+practice-task
+```
+
+### 3. Create the Linux users
+
+``` bash
+sudo useradd -m katrina
+sudo useradd -m aliya
+sudo useradd -m ranveer
+```
+
+Set passwords if password-based switching is required:
+
+``` bash
+sudo passwd katrina
+sudo passwd aliya
+sudo passwd ranveer
+```
+
+Check that the users exist:
+
+``` bash
+grep -E '^(katrina|aliya|ranveer):' /etc/passwd
+```
+
+### 4. Switch to katrina and create the file
+
+``` bash
+su - katrina
+pwd
+touch tiger.txt
+ls -l tiger.txt
+```
+
+The file should be located at:
+
+``` text
+/home/katrina/tiger.txt
+```
+
+Return to the EC2 administrative account:
+
+``` bash
+exit
+```
+
+### 5. Configure file ownership and permissions
+
+Set katrina as the file owner:
+
+``` bash
+sudo chown katrina:katrina /home/katrina/tiger.txt
+```
+
+Give the owner read and write permissions and remove access for group
+and others:
+
+``` bash
+sudo chmod 600 /home/katrina/tiger.txt
+```
+
+Give ranveer read and write access, and explicitly deny aliya access:
+
+``` bash
+sudo setfacl -m u:ranveer:rw,u:aliya:--- /home/katrina/tiger.txt
+```
+
+Allow users to traverse katrina's home directory when they know the file
+path:
+
+``` bash
+sudo chmod 711 /home/katrina
+```
+
+Verify the ACL:
+
+``` bash
+sudo getfacl /home/katrina/tiger.txt
+```
+
+The important ACL entries should be equivalent to:
+
+``` text
+user::rw-
+user:ranveer:rw-
+user:aliya:---
+group::---
+mask::rw-
+other::---
+```
+
+The file owner, katrina, has read and write access. Ranveer has read and
+write access through an ACL entry. Aliya has no file permissions. Other
+users have no file permissions.
+
+### 6. Switch to ranveer and edit the file
+
+``` bash
+su - ranveer
+vim /home/katrina/tiger.txt
+```
+
+In Vim:
+
+1.  Press `i` to enter Insert mode.
+2.  Type the following line:
+
+``` text
+ek tha tiger!!!
+```
+
+3.  Press `Esc`.
+4.  Type `:wq` and press Enter to save and exit.
+
+### 7. Verify the file content
+
+``` bash
+cat /home/katrina/tiger.txt
+```
+
+Expected output:
+
+``` text
+ek tha tiger!!!
+```
+
+### 8. Test that aliya cannot read the file
+
+From the EC2 administrative account, run:
+
+``` bash
+sudo -u aliya cat /home/katrina/tiger.txt
+```
+
+Expected result:
+
+``` text
+Permission denied
+```
+
+## Permission Summary
+
+  User              Access to `tiger.txt`
+  ----------------- -----------------------
+  katrina (owner)   Read and write
+  ranveer           Read and write
+  aliya             No access
+  Other users       No access
+
+## Key Learning Outcomes
+
+-   Practised launching and connecting to an Amazon Linux EC2 instance.
+-   Learned basic Linux user creation and user switching.
+-   Practised creating files and managing file ownership.
+-   Understood the difference between standard permissions (`chmod`) and
+    user-specific ACL permissions (`setfacl`).
+-   Verified permissions using `getfacl`.
+-   Edited a file using the Vim text editor.
