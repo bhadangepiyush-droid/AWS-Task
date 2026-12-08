@@ -1,210 +1,118 @@
-# AWS Linux Practical -- Tiger Task
+# Linux User Management and ACL Permissions on AWS EC2
 
-## Overview
-
-This is a hands-on AWS and Linux administration practical completed on
-an **Amazon Linux EC2 instance**.
-
-The task was to create Linux users, create a shared project file,
-configure access permissions for specific users, and edit the file using
-Vim.
-
-> This repository documents a learning practical, not a production
-> deployment.
+A practice task on an Amazon EC2 instance: set the hostname, create users, and control access to a file using Linux permissions and ACLs.
 
 ## Objective
 
--   Launch and connect to an Amazon Linux EC2 instance.
--   Change the instance hostname to `practice-task`.
--   Create three Linux users: `katrina`, `aliya`, and `ranveer`.
--   Create `tiger.txt` in `/home/katrina`.
--   Allow only katrina and ranveer to read and write the file.
--   Deny aliya access to the file.
--   Open the file as ranveer using Vim and add `ek tha tiger!!!`.
+| User | Access to `/home/katrina/tiger.txt` |
+|------|-------------------------------------|
+| katrina | Owner, read and write |
+| ranveer | Read and write (via ACL) |
+| aliya | No access (via ACL) |
 
-## Tools and Technologies
+## Environment
 
--   Amazon Web Services (AWS)
--   Amazon EC2
--   Amazon Linux
--   Linux command line
--   `useradd`, `su`, `touch`
--   `chown`, `chmod`
--   ACL utilities: `setfacl`, `getfacl`
--   Vim editor
+- AWS EC2 `t3.micro`, region `us-east-1`
+- Linux, logged in as `ec2-user`
+- Tools: `hostnamectl`, `useradd`, `passwd`, `chown`, `chmod`, `setfacl`, `getfacl`
 
-## Practical Steps and Commands
+## Steps
 
 ### 1. Launch the EC2 instance
+![EC2 instance](screenshots/01-ec2-instance.png)
 
-Launch an Amazon Linux EC2 instance from the AWS Management Console and
-connect to it using EC2 Instance Connect or SSH.
-
-### 2. Change the hostname
-
-``` bash
-sudo hostnamectl set-hostname practice-task
+### 2. Set the hostname
+```bash
+sudo hostnamectl hostname practicetask
 hostname
 ```
+![Hostname](screenshots/02-hostname.png)
 
-Expected hostname:
-
-``` text
-practice-task
+### 3. Create users
+```bash
+sudo useradd katrina
+sudo useradd aliya
+sudo useradd ranveer
+cat /etc/passwd
 ```
+![Add users](screenshots/03-add-users.png)
 
-### 3. Create the Linux users
-
-``` bash
-sudo useradd -m katrina
-sudo useradd -m aliya
-sudo useradd -m ranveer
-```
-
-Set passwords if password-based switching is required:
-
-``` bash
+### 4. Set passwords
+```bash
 sudo passwd katrina
 sudo passwd aliya
 sudo passwd ranveer
 ```
+![katrina](screenshots/04-passwd-katrina.png)
+![aliya](screenshots/05-passwd-aliya.png)
+![ranveer](screenshots/06-passwd-ranveer.png)
 
-Check that the users exist:
-
-``` bash
-grep -E '^(katrina|aliya|ranveer):' /etc/passwd
-```
-
-### 4. Switch to katrina and create the file
-
-``` bash
+### 5. Create a file as katrina
+```bash
 su - katrina
-pwd
 touch tiger.txt
-ls -l tiger.txt
-```
-
-The file should be located at:
-
-``` text
-/home/katrina/tiger.txt
-```
-
-Return to the EC2 administrative account:
-
-``` bash
+ls
 exit
 ```
+![Create file](screenshots/07-create-file.png)
 
-### 5. Configure file ownership and permissions
-
-Set katrina as the file owner:
-
-``` bash
-sudo chown katrina:katrina /home/katrina/tiger.txt
+### 6. Check the default permissions
+```bash
+ls -l /home/katrina/tiger.txt        # Permission denied for ec2-user
+sudo ls -l /home/katrina/tiger.txt
 ```
+![Verify permissions](screenshots/08-verify-permissions.png)
 
-Give the owner read and write permissions and remove access for group
-and others:
-
-``` bash
+### 7. Set ownership and permissions
+```bash
+sudo chown katrina:katrina /home/katrina/tiger.txt
 sudo chmod 600 /home/katrina/tiger.txt
 ```
 
-Give ranveer read and write access, and explicitly deny aliya access:
-
-``` bash
-sudo setfacl -m u:ranveer:rw,u:aliya:--- /home/katrina/tiger.txt
-```
-
-Allow users to traverse katrina's home directory when they know the file
-path:
-
-``` bash
-sudo chmod 711 /home/katrina
-```
-
-Verify the ACL:
-
-``` bash
+### 8. Apply ACL rules
+```bash
+sudo setfacl -m u:ranveer:rw /home/katrina/tiger.txt
+sudo setfacl -m u:aliya:--- /home/katrina/tiger.txt
+sudo setfacl -m u:ranveer:x /home/katrina    # lets ranveer enter the directory
 sudo getfacl /home/katrina/tiger.txt
 ```
 
-The important ACL entries should be equivalent to:
-
-``` text
-user::rw-
-user:ranveer:rw-
-user:aliya:---
-group::---
-mask::rw-
-other::---
-```
-
-The file owner, katrina, has read and write access. Ranveer has read and
-write access through an ACL entry. Aliya has no file permissions. Other
-users have no file permissions.
-
-### 6. Switch to ranveer and edit the file
-
-``` bash
+### 9. Test access
+```bash
 su - ranveer
-vim /home/katrina/tiger.txt
+echo "hello" >> /home/katrina/tiger.txt
+cat /home/katrina/tiger.txt          # expected: hello
+exit
+
+su - aliya
+cat /home/katrina/tiger.txt          # expected: Permission denied
+exit
 ```
 
-In Vim:
+## Key Learnings
 
-1.  Press `i` to enter Insert mode.
-2.  Type the following line:
+- `chown` changes the owner, while `chmod` changes permissions. `chown 600 file` makes UID 600 the owner.
+- A user needs execute (`x`) permission on a directory to reach a file inside it, even if the file ACL allows access.
+- Underscores are not valid in standard hostnames, so `practice_task` became `practicetask`.
+- Only users with sudo rights can run `sudo`.
 
-``` text
-ek tha tiger!!!
-```
+## Screenshot Analysis (first run)
 
-3.  Press `Esc`.
-4.  Type `:wq` and press Enter to save and exit.
+| Screenshot | Observation |
+|---|---|
+| [01-ec2-instance](screenshots/01-ec2-instance.png) | A `t3.micro` instance named `task` is Running in `us-east-1c`; status checks are still initializing. |
+| [02-hostname](screenshots/02-hostname.png) | `practice_task` was entered, and the hostname was saved as `practicetask`. |
+| [03-add-users](screenshots/03-add-users.png) | `/etc/passwd` lists katrina (UID 1001), aliya (1002) and ranveer (1003). |
+| [04-passwd-katrina](screenshots/04-passwd-katrina.png) | Password for katrina updated successfully. |
+| [05-passwd-aliya](screenshots/05-passwd-aliya.png) | Password for aliya updated successfully. |
+| [06-passwd-ranveer](screenshots/06-passwd-ranveer.png) | Password for ranveer updated successfully. |
+| [07-create-file](screenshots/07-create-file.png) | katrina created `tiger.txt` in her home directory. |
+| [08-verify-permissions](screenshots/08-verify-permissions.png) | `ec2-user` is denied without sudo. The default mode is `rw-r--r--`. |
+| [09-chown-chmod](screenshots/09-chown-chmod.png) | First attempt: `chown 600` was typed instead of `chmod 600`. |
+| [10-acl](screenshots/10-acl.png) | ACLs show ranveer `rw-` and aliya `---`, but the owner is `600` because of the earlier mistake. |
+| [11-ranveer-access](screenshots/11-ranveer-access.png) | ranveer cannot use sudo. He then opened the file path in `vim`; the screenshot does not show whether reading or writing worked. |
 
-### 7. Verify the file content
+## Author
 
-``` bash
-cat /home/katrina/tiger.txt
-```
-
-Expected output:
-
-``` text
-ek tha tiger!!!
-```
-
-### 8. Test that aliya cannot read the file
-
-From the EC2 administrative account, run:
-
-``` bash
-sudo -u aliya cat /home/katrina/tiger.txt
-```
-
-Expected result:
-
-``` text
-Permission denied
-```
-
-## Permission Summary
-
-  User              Access to `tiger.txt`
-  ----------------- -----------------------
-  katrina (owner)   Read and write
-  ranveer           Read and write
-  aliya             No access
-  Other users       No access
-
-## Key Learning Outcomes
-
--   Practised launching and connecting to an Amazon Linux EC2 instance.
--   Learned basic Linux user creation and user switching.
--   Practised creating files and managing file ownership.
--   Understood the difference between standard permissions (`chmod`) and
-    user-specific ACL permissions (`setfacl`).
--   Verified permissions using `getfacl`.
--   Edited a file using the Vim text editor.
+**Piyush Bhadange**  
+[GitHub](https://github.com/bhadangepiyush-droid) | [LinkedIn](https://www.linkedin.com/in/piyush-bhadange-a8a01328b)
