@@ -95,23 +95,6 @@ exit
 - A user needs execute (`x`) permission on a directory to reach a file inside it, even if the file ACL allows access.
 - Underscores are not valid in standard hostnames, so `practice_task` became `practicetask`.
 - Only users with sudo rights can run `sudo`.
-
-## Screenshot Analysis (first run)
-
-| Screenshot | Observation |
-|---|---|
-| [01-ec2-instance](screenshots/01-ec2-instance.png) | A `t3.micro` instance named `task` is Running in `us-east-1c`; status checks are still initializing. |
-| [02-hostname](screenshots/02-hostname.png) | `practice_task` was entered, and the hostname was saved as `practicetask`. |
-| [03-add-users](screenshots/03-add-users.png) | `/etc/passwd` lists katrina (UID 1001), aliya (1002) and ranveer (1003). |
-| [04-passwd-katrina](screenshots/04-passwd-katrina.png) | Password for katrina updated successfully. |
-| [05-passwd-aliya](screenshots/05-passwd-aliya.png) | Password for aliya updated successfully. |
-| [06-passwd-ranveer](screenshots/06-passwd-ranveer.png) | Password for ranveer updated successfully. |
-| [07-create-file](screenshots/07-create-file.png) | katrina created `tiger.txt` in her home directory. |
-| [08-verify-permissions](screenshots/08-verify-permissions.png) | `ec2-user` is denied without sudo. The default mode is `rw-r--r--`. |
-| [09-chown-chmod](screenshots/09-chown-chmod.png) | First attempt: `chown 600` was typed instead of `chmod 600`. |
-| [10-acl](screenshots/10-acl.png) | ACLs show ranveer `rw-` and aliya `---`, but the owner is `600` because of the earlier mistake. |
-| [11-ranveer-access](screenshots/11-ranveer-access.png) | ranveer cannot use sudo. He then opened the file path in `vim`; the screenshot does not show whether reading or writing worked. |
-
 ## Author
 
 **Piyush Bhadange**  
